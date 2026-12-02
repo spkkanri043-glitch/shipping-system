@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'sha256-HCUm991b1I6IJA5aMSbxaFQ/xTfFauYPlK6wuaxKsyw=' 'sha256-E2B39IdXj4AQUobl2+tIi7hnugWUo0qk7FE+UjR/Fy4='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; frame-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'sha256-HCUm991b1I6IJA5aMSbxaFQ/xTfFauYPlK6wuaxKsyw=' 'sha256-wIkOZ+X9d5tFgcK300sBX8KgKAVLDlgtb+ecYzIJ4N0='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; frame-src 'none'; form-action 'none'">
 <script>/* MOGU_CSP_RUNTIME_V1 */
 const __moguCsp = (() => {
   const handlers = {"h0": function(event, _p) { manualSyncSheet()
@@ -1449,6 +1449,14 @@ function confirmPortalImport_(){
 function withoutEmployeePassword_(employee) {
   const { pw, password, ...publicEmployee } = employee;
   return publicEmployee;
+}
+// ★2026-12-02 社員ID を文字にそろえる。初期に数字の ID で保存された人がいると、画面の比べ方（x.id===id。id は data-* 属性の文字）で
+//   見つからず、連携（「シフトの従業員が見つかりません」）・削除（何も起きない）・編集ができなかった。
+//   GAS は String(e.id) で比べ、保存の差分（buildPatch_）も String(e.id) で作るので、そろえても余計な変更は送らない。
+function withStringEmployeeId_(employee) {
+  const e = withoutEmployeePassword_(employee);
+  if (typeof e.id === 'number' && Number.isSafeInteger(e.id)) e.id = String(e.id);
+  return e;
 }
 function nextEmpId_(){
   // 既存のEMPLOYEES・SHIFTSと衝突しないIDを採番する。
@@ -3175,7 +3183,7 @@ function migrateCalKeys(calObj) {
 // 従業員データ・シフトデータ・カレンダー設定をlocalStorageに保存
 function persistData() {
   // Data already lives in memory; scheduleSave performs actual GAS persistence.
-  EMPLOYEES = EMPLOYEES.map(withoutEmployeePassword_);
+  EMPLOYEES = EMPLOYEES.map(withStringEmployeeId_);
 }
 function restoreData() {
   // Never restore a previous user's business data from browser storage.
@@ -3749,10 +3757,10 @@ async function loadFromSheet() {
     // ポータルから従業員データを受け取っていた場合はそちらを優先
     // シフトGASにemployeesが保存されていない場合のみ上書き
     if (emps && emps.length && EMPLOYEES.length === 0) {
-      EMPLOYEES.length=0; emps.forEach(e=>EMPLOYEES.push(withoutEmployeePassword_(e)));
+      EMPLOYEES.length=0; emps.forEach(e=>EMPLOYEES.push(withStringEmployeeId_(e)));
     } else if (emps && emps.length && !window._portalEmpsReceived) {
       // ポータルから受け取っていない場合はGASのデータを使用
-      EMPLOYEES.length=0; emps.forEach(e=>EMPLOYEES.push(withoutEmployeePassword_(e)));
+      EMPLOYEES.length=0; emps.forEach(e=>EMPLOYEES.push(withStringEmployeeId_(e)));
     }
     // 読み込んだ状態を保存の基準にする（未送信のID連携があれば基準にも同じ移し替えを当て直す）
     _base = snapshot_();
