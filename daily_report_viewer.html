@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'sha256-lltMuEiz09lcPNVMpMqbHl1Y0WHrJ7l/LLrdEQ5I2Og=' 'sha256-rWirJVtrUqeVO5mD9gEak9CyaPLkO9E8qJahyQ1iH7s='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; frame-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'sha256-lltMuEiz09lcPNVMpMqbHl1Y0WHrJ7l/LLrdEQ5I2Og=' 'sha256-Zdf0UDelZoLiY9zd0OQGrIZ2cpXtPxV61e75x+vdnV4='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; frame-src 'none'; form-action 'none'">
 <script>/* MOGU_CSP_RUNTIME_V1 */
 const __moguCsp = (() => {
   const handlers = {"h0": function(event, _p) { goPortal()
@@ -619,7 +619,7 @@ function applyFilter() {
   const to   = document.getElementById('date-to').value;
   const fromStr = from || '2020-01-01';
   const toStr   = to   || fmtDate(new Date());
-  const fWorker  = activeWorker || document.getElementById('f-worker').value;
+  const fWorker  = document.getElementById('f-worker').value;   // ★2026-12-02 上の「担当者(報告者)」だけで絞る（カードは上の選択を切り替える）
   const fPart    = document.getElementById('f-part').value;
   const fSakugyo = document.getElementById('f-sakugyo').value;
 
@@ -739,8 +739,9 @@ function renderWorkerSummary() {
   sec.style.display = 'block';
   // ★XSS対策：作業者名は保存データ。インラインonclickに文字列を入れず data-name＋委譲にする。
   const grid = document.getElementById('worker-grid');
+  const curWorker = document.getElementById('f-worker').value;
   grid.innerHTML = workers.map(([name, d]) => `
-    <div class="worker-summary-card ${activeWorker===name?'active':''}" data-name="${escapeAttr(name)}">
+    <div class="worker-summary-card ${curWorker===name?'active':''}" data-name="${escapeAttr(name)}">
       <div class="wsc-name">
         <div class="wsc-avatar">${escapeHtml(String(name).slice(0,1))}</div>
         <span>${escapeHtml(name)}</span>
@@ -769,8 +770,19 @@ function fmtTakt_(r) { const t = taktSecPerPiece_(r); return t == null ? '—' :
 function escapeHtml(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 function escapeAttr(s){ return escapeHtml(s); }
 
+// ★2026-12-02 担当者別サマリーのカードは、上の「担当者(報告者)」の選択を切り替えるだけにする（安田さん）。
+//   前はカードで選んだ人（activeWorker）が上の選択より優先され、カードで一度選ぶと上で別の人や「すべて」を選んでも
+//   変わらなかった（1人に絞るとカードは隠れるので、戻すには「← 戻る」か開き直すしかなかった）。
+//   activeWorker は「← 戻る」の記録の形を変えないために残すが、いつも空のまま。
 function toggleWorkerFilter(name) {
-  activeWorker = activeWorker === name ? '' : name;
+  const sel = document.getElementById('f-worker');
+  const next = sel.value === name ? '' : name;
+  if (next && ![...sel.options].some(o => o.value === next)) {
+    showToast('この担当者は上の「担当者(報告者)」に無いので絞り込めません', '');   // 名前が空の報告（「不明」のカード）
+    return;
+  }
+  activeWorker = '';
+  sel.value = next;
   applyFilter();
 }
 
