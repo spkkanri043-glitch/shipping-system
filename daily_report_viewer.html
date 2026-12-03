@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'sha256-lltMuEiz09lcPNVMpMqbHl1Y0WHrJ7l/LLrdEQ5I2Og=' 'sha256-Zdf0UDelZoLiY9zd0OQGrIZ2cpXtPxV61e75x+vdnV4='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; frame-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'sha256-lltMuEiz09lcPNVMpMqbHl1Y0WHrJ7l/LLrdEQ5I2Og=' 'sha256-Hauc+APptDkamU0K6QO7i9tmToz1plJ3DVyZ3Hjw7FA='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; frame-src 'none'; form-action 'none'">
 <script>/* MOGU_CSP_RUNTIME_V1 */
 const __moguCsp = (() => {
   const handlers = {"h0": function(event, _p) { goPortal()
@@ -145,6 +145,7 @@ body{font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;background:var(
 .btn-reload:hover{background:var(--sf2);}
 .btn-csv{padding:6px 13px;font-size:12px;font-weight:600;border:1px solid var(--g);border-radius:6px;background:var(--gbg);color:var(--g);cursor:pointer;display:flex;align-items:center;gap:4px;margin-left:auto;}
 .btn-csv:hover{background:#bbf7d0;}
+.btn-csv.hid{display:none;}
 
 /* KPI */
 .kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px;}
@@ -330,7 +331,7 @@ body{font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;background:var(
     <div class="filter-actions">
       <button class="btn-reload" data-csp-click="h11" data-csp-source-click="loadData()">🔄 更新</button>
       <span id="filter-count" style="font-size:12px;color:var(--tx2)"></span>
-      <button class="btn-csv" data-csp-click="h12" data-csp-source-click="exportCSV()">⬇️ CSVダウンロード</button>
+      <button class="btn-csv hid" id="btn-csv" data-csp-click="h12" data-csp-source-click="exportCSV()">⬇️ CSVダウンロード</button>
     </div>
   </div>
 
@@ -445,7 +446,18 @@ let currentPage = 1;
 let activeWorker = '';
 let portalUrl = ''; // ポータルに戻るURL
 
+// ★2026-12-03 CSV ダウンロードはリーダー以上だけ（安田さん）。一般（staff）にはボタンを出さない。
+//   役割は whoami（トークンを GAS が確かめた結果）で決める。確かめられるまでは隠したまま（出す側に倒さない）。
+//   画面だけの制限：画面に出ている報告は一般にも見える（GAS の getReports は今までどおり）。
+const CSV_ROLES_ = ['leader', 'admin', 'master'];
+let csvAllowed_ = false;
+function setCsvAllowed_(allowed) {
+  csvAllowed_ = allowed === true;
+  document.getElementById('btn-csv').classList.toggle('hid', !csvAllowed_);
+}
+
 function handleUnauthorized_() {
+  setCsvAllowed_(false);
   clearPrivatePhotoViews_();
   AUTH_TOKEN = '';
   try { sessionStorage.removeItem(AUTH_TOKEN_KEY); } catch (e) {}
@@ -470,6 +482,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       if (user && user.ok === true && typeof user.id === 'string' && user.id) {
         document.getElementById('header-user-name').textContent = String(user.name || user.id);
         document.getElementById('header-user').style.display = 'flex';
+        setCsvAllowed_(CSV_ROLES_.indexOf(user.role) >= 0);   // ★2026-12-03 一般には CSV を出さない
       } else throw new Error('invalid identity');
     } catch (error) { handleUnauthorized_(); }
   }
@@ -1011,6 +1024,7 @@ document.getElementById('modal').addEventListener('click', e => { if (e.target==
 
 // CSVエクスポート
 function exportCSV() {
+  if (!csvAllowed_) { showToast('CSV ダウンロードはリーダー以上が使えます', ''); return; }   // ★2026-12-03 ボタンを隠したうえで念のため
   if (!filtered.length) { showToast('エクスポートするデータがありません', 'err'); return; }
   // ★2026-12-02 タクト（1個あたりの秒）も書き出す。画面の「タクト/個」と同じ計算・同じ丸め（小数1桁）。
   //   表計算で足したり平均したりできるよう、数字だけ（「秒」は付けない）。出せないとき（画面の「—」）は空。
