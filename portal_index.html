@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'sha256-Da/fOqAv+xPH3tHiULLa7xtiePtE0gNl8nX7rgXGE2E=' 'sha256-rESNhMyiIrD3YJnlJe9JlCE8InSKDE7GMlBA9VokSoE='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com https://docs.google.com; frame-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'sha256-Da/fOqAv+xPH3tHiULLa7xtiePtE0gNl8nX7rgXGE2E=' 'sha256-yn39KnnZYgaDyFMCs4Mc+nQpo/fLUc5ZdnXMQpD7RIo='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com https://docs.google.com; frame-src 'none'; form-action 'none'">
 <script>/* MOGU_CSP_RUNTIME_V1 */
 const __moguCsp = (() => {
   const handlers = {"h0": function(event, _p) { doLogin()
@@ -604,7 +604,8 @@ let appUrls = {
   inventoryGas:      '',
   kumiGas:           '',
   products:          '#',
-  benkyokai:         '#'   // ★2026-10-31 勉強会：ポータル GAS の getAppUrls_ が返す画面の URL を使う（それまでは開かない）
+  benkyokai:         '#',  // ★2026-10-31 勉強会：ポータル GAS の getAppUrls_ が返す画面の URL を使う（それまでは開かない）
+  uchiage:           GITHUB_BASE + '/uchiage.html'   // ★2026-12-07 打ち上げ（クエリ無し・#sso= だけ。新しいタブ）
 };
 
 const APP_DEFS = [
@@ -619,6 +620,7 @@ const APP_DEFS = [
   { id: 'kumi',         name: '出荷照合（クミ化成）', icon: '&#x1F3F7;&#xFE0F;', iconCls: 'green', desc: 'クミ化成向け出荷ピッキング照合・QRスキャン消込' },
   { id: 'products',     name: '製品マスタ管理',      icon: '&#x1F4E6;', iconCls: 'blue', desc: 'CSVインポート・製品一覧管理（管理者専用）', adminOnly: true },
   { id: 'benkyokai',    name: '実習生勉強会の議事録', icon: '&#x1F4D6;', iconCls: 'orange', desc: '勉強会の議事録の作成・共有・参加ログ' },
+  { id: 'uchiage',      name: '打ち上げ', icon: '&#x1F64B;', iconCls: 'orange', desc: '「これは不良品？」をリーダーが入れて判断・過去の打ち上げ' },
 ];
 const DEFAULT_PERMS = {
   shift:        ['staff','leader','admin','master'],
@@ -633,6 +635,7 @@ const DEFAULT_PERMS = {
   junkaiCheck: ['staff','leader','admin','master'],
   kumi:         ['staff','leader','admin','master'],
   benkyokai:    ['master'],   // ★2026-10-31 権限の管理で決めるまでは master だけに出す（開けるかはサーバーの app_permissions で決まる）
+  uchiage:      ['staff','leader','admin','master'],   // ★2026-12-07 打ち上げ（開けるかはサーバーの app_permissions で決まる）
 };
 const PERM_KEY = 'kpk_app_perms';
 const APP_LABELS = { report: '作業報告書', shift: 'シフト管理', shipping: '出荷照合', fuguaiTenkai: '不具合展開', seikeiKiroku: '成形記録書', junkaiCheck: '作業巡回チェックシート', kumi: '出荷照合（クミ化成）' };
