@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'sha256-Taz1dtpo3DWyvI1QfGUbyCmOZLxLKG9gk/p+BCgX7x4='; script-src-attr 'none'; style-src 'sha256-wE1UUOpRAxwqh9DjX2EeEF5/Hcy4XEcfY/qAkDkN39U='; style-src-attr 'none'; img-src blob:; connect-src https://script.google.com https://script.googleusercontent.com; frame-src 'none'; worker-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'sha256-R4kBpKhy9uGRTTb+9xt7l/hwQunVcsQw41ywtPwV9aY=' https://cdn.jsdelivr.net/npm/@zxing/library@0.20.0/umd/index.min.js https://cdn.jsdelivr.net/npm/jsqr@1.3.1/dist/jsQR.js; script-src-attr 'none'; style-src 'sha256-716cShq1RCOR/cg79QjDZAQOzbZdl3MHdL4UKDUHv6s='; style-src-attr 'none'; img-src blob:; media-src blob:; connect-src https://script.google.com https://script.googleusercontent.com; frame-src 'none'; worker-src 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <!-- 接続先の GAS（デプロイの URL）。ここだけ書き換える（下の script は変えない＝CSP のハッシュが変わらない） -->
 <meta name="uchiage-gas-url" content="https://script.google.com/macros/s/AKfycbwK20CXuMakjy5aOaOFCtSt7sqs5GG3ZSkdEaf996xVFSEVO6GMPuCIlWJ8Ul6bbKFA/exec">
@@ -69,6 +69,10 @@ textarea{min-height:72px;resize:vertical}
 .big .ph:only-child{width:100%;max-width:720px}
 .item{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;cursor:pointer}
 .item .t{font-weight:700}
+.item .actions{display:block;margin:6px 0;color:#254560;overflow-wrap:anywhere;font-size:14px}
+.choices{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;max-height:240px;overflow:auto}
+.choices button{max-width:100%;white-space:normal;height:auto;overflow-wrap:anywhere;padding:8px 12px}
+.pinfo{overflow-wrap:anywhere}
 .item .s{color:var(--sub);font-size:14px}
 .tag{display:inline-block;border-radius:5px;padding:1px 8px;font-size:13px;font-weight:700;margin-right:6px;border:1px solid currentColor}
 .tag.ok{color:var(--ok)}.tag.ng{color:var(--ng)}.tag.unsure{color:var(--gray)}.tag.asking{color:var(--q)}.tag.cond{color:var(--cond)}
@@ -98,6 +102,15 @@ dl.kv dt{color:var(--sub)}dl.kv dd{margin:0;white-space:pre-wrap;word-break:brea
 .tag .vi,.req .vi,.opt .vi{font-size:11px}
 h2 .vi{font-size:13px;margin-top:2px}
 nav button .vi{font-size:11px}
+/* 品番: 欄・カメラのボタン・製品マスタの答え（12/22 安田） */
+.hinrow{display:flex;gap:8px}.hinrow input{flex:1;min-width:0}.hinrow .btn{flex:none}
+@media (max-width:480px){.hinrow{flex-wrap:wrap}.hinrow input,.hinrow .btn{flex:1 1 100%}}
+.pinfo{margin-top:6px;font-size:14px}.pinfo:empty{display:none}
+.pinfo.ok{color:var(--ok);font-weight:700}.pinfo.warn{color:var(--q);font-weight:700}.pinfo.wait{color:var(--sub)}
+.overlay.scan{background:rgba(0,0,0,.95);flex-direction:column;gap:12px;padding:12px;cursor:default;color:#fff;text-align:center}
+.scan p{margin:0}.scan .btn{border-color:#fff}
+.cam{position:relative;line-height:0;background:#000}.cam video{display:block;max-width:100%;max-height:66vh}
+.cam .frame{position:absolute;left:7.5%;right:7.5%;top:27.5%;bottom:27.5%;border:3px solid #fff;border-radius:8px;box-shadow:0 0 0 2px rgba(0,0,0,.5)}
 .ph.add.need{border-color:var(--ng);color:var(--ng);border-width:3px}
 .nophoto{border:2px solid var(--q);background:#fff8e6;border-radius:10px;padding:12px;margin:0 0 12px}
 @media (min-width:700px){.ph{width:120px;height:120px}}
@@ -136,6 +149,7 @@ const JUDGE_MARK = { ok: '○', ng: '×', unsure: '？', cond: '△' };
 const STATUS = { wait: '確認待ち', asking: '客先に確認中', done: '確認済み', void: '取り消し' };
 const CHECK = { right: 'リーダーの判断は正しい', wrong: 'リーダーの判断は違う', na: '' };
 const ROLE = { staff: 'メンバー', leader: 'リーダー', admin: '管理者', master: '管理者' };
+const NOT_DONE = 'していない';   // したことは複数選べる（12/22 安田）。これだけは、ほかと一緒に選べない
 const OTHER = 'その他';   // 気になった所・したことで「その他」を選んだら、中身を書くのが必ず（12/1 田中）
 // ベトナム語（仮の訳。ベトナム人のリーダーに確かめて直す）。気になった所・したことの訳は設定のシート（日本語|ベトナム語）から来る
 // 安田さんだけが使う欄（確かめる・CSV）には並べない
@@ -180,6 +194,31 @@ const VI = {
   '管理者が確かめる前だけ、直す・取り消すができます': 'Chỉ sửa / hủy được trước khi quản lý xác nhận',
   '○＝使ってよい（客先 OK など）　△＝条件つき　×＝不良と決まった物。数字は件数。管理者が確かめた物だけが載ります': '○ Dùng được (khách hàng OK…)　△ Có điều kiện　× Hàng lỗi. Con số là số mục. Chỉ có các mục quản lý đã xác nhận',
   'この品番は、まだ過去の打ち上げにありません': 'Mã này chưa có trong báo cáo trước đây', 'まだ載っている物がありません': 'Chưa có mục nào',
+  'カメラで読み取る': 'Quét bằng camera',
+  'カメラを準備しています…': 'Đang chuẩn bị camera…',
+  '品番のバーコードか QR を、枠の中に入れてください': 'Đưa mã vạch hoặc mã QR của sản phẩm vào trong khung',
+  'やめる': 'Đóng',
+  '読み取りました': 'Đã quét',
+  '品番として読めませんでした。品番を手で入れてください': 'Không đọc được mã sản phẩm. Hãy nhập bằng tay',
+  'カメラを使えません。ブラウザの設定でカメラを許可するか、品番を手で入れてください': 'Không dùng được camera. Hãy cho phép camera trong cài đặt trình duyệt, hoặc nhập mã bằng tay',
+  'カメラが見つかりません。品番を手で入れてください': 'Không tìm thấy camera. Hãy nhập mã bằng tay',
+  '読み取りの準備ができませんでした。電波を確かめるか、品番を手で入れてください': 'Không chuẩn bị được chức năng quét. Hãy kiểm tra mạng, hoặc nhập mã bằng tay',
+  '製品マスタを読み込んでいます…': 'Đang tải danh mục sản phẩm…',
+  '製品マスタを読めませんでした。品番はこのまま入れられます': 'Không đọc được danh mục sản phẩm. Vẫn có thể nhập mã',
+  '製品マスタに無い品番です。合っているか確かめてください（このままでも入れられます）': 'Mã này không có trong danh mục sản phẩm. Hãy kiểm tra lại (vẫn có thể nhập)',
+  '書き方の似た品番が2つ以上あります。合う方を入れてください': 'Có từ 2 mã gần giống nhau. Hãy nhập mã đúng',
+  'この品番を新規として登録する': 'Đăng ký mã này như một mã mới',
+  'この品番を新規として登録します': 'Sẽ đăng ký mã này như một mã mới',
+  '品番を確認したので手入力で続ける': 'Đã kiểm tra mã, tiếp tục nhập tay',
+  '手入力の品番で続けます': 'Tiếp tục với mã nhập tay',
+  '再読み込みができませんでした。前の一覧の候補を確認してください': 'Không tải lại được. Vui lòng xác nhận mã trong danh sách trước đó',
+  '製品マスタをもう一度読む': 'Tải lại danh mục sản phẩm',
+  '品番の候補を選ぶか、新規として確認してください': 'Chọn mã gợi ý hoặc xác nhận đăng ký mã mới',
+  'マスタを読めません。品番を確認して手入力で続けてください': 'Không tải được danh mục. Kiểm tra mã và xác nhận nhập tay',
+  '保存していません。候補が変わったので品番を選び直してください': 'Chưa lưu. Danh sách đã thay đổi, vui lòng xác nhận lại mã',
+  '記録された品番': 'Mã đã ghi',
+  '表記が似た別の履歴を見る': 'Xem riêng lịch sử có mã gần giống',
+  'いくつでも選べます': 'Có thể chọn nhiều mục',
   '見つかりません': 'Không tìm thấy', 'まだ入っていません': 'Còn thiếu'
 };
 function vi(ja) { return VI[ja] || (S.cfg && S.cfg.vi && S.cfg.vi[ja]) || ''; }
@@ -226,7 +265,11 @@ const S = {
   mineMachine: '',       // 入れた物（リーダー）・自分の打ち上げ（メンバー）を号機で絞っている時の号機（12/5）
   checkMachine: '',      // 確かめる（管理者）を号機で絞っている時の号機（12/5）
   listSeq: 0,            // 一覧の読み込みの番号。ボタンを続けて押した時、遅れて届いた前の返事で描かない
-  counts: null
+  counts: null,
+  products: null,        // 製品マスタ（品番のそろえた字 → 製品）。画面のメモリにだけ置く
+  productState: '',      // ''（まだ）/ loading / ok / failed
+  productRead: null,     // 最新の読み込みと、時間切れ後も待っている応答
+  hinbanRefresh: null    // 製品マスタが後から届いた時に、入れる画面の品番の所だけを描き直す
 };
 
 // ---------------- 小さな道具 ----------------
@@ -333,10 +376,11 @@ function endSession() {
   TOKEN = '';
   try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) {}
   document.querySelectorAll('.overlay').forEach((o) => o.remove());
+  stopScan();
   if (pickPending) pickPending();
   ['photoInput', 'attachInput'].forEach((k) => { try { $(k).value = ''; } catch (e) {} });
   if (S.form && S.form.photos) S.form.photos.forEach((ph) => URL.revokeObjectURL(ph.url));
-  S.me = null; S.cfg = null; S.roster = null; S.form = null; S.mineMachine = ''; S.checkMachine = ''; S.listSeq++;
+  S.me = null; S.cfg = null; S.roster = null; S.form = null; S.products = null; S.productState = ''; S.productRead = null; S.hinbanRefresh = null; S.mineMachine = ''; S.checkMachine = ''; S.listSeq++;
   $('nav').classList.add('hidden');
   $('who').textContent = '';
   setMain(el('div', { class: 'card' }, [
@@ -444,6 +488,252 @@ function b64ToBlob(b64, type) {
   return new Blob([bytes], { type });
 }
 
+// ---------------- 品番: 製品マスタ（12/22 安田） ----------------
+// GAS の partKey_ と同じ。スラッシュ、ピリオド等の記号やカナの長音は残す。
+function hinbanKey(s) {
+  return partFold(s).replace(/[ \-]/g, '').replace(/([A-Z0-9])ー+(?=[A-Z0-9])/g, '$1');
+}
+// GAS の partFold_ と同じ（12/23）。くらべる時だけ、字の幅（全角の英数字・記号、半角カナ）と英字の大小をそろえる。保存する字は変えない
+function partFold(s) {
+  return String(s == null ? '' : s)
+    .replace(/[\uFF01-\uFF5E]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/[\uFF61-\uFF9F]+/g, (t) => t.normalize('NFKC'))
+    .replace(/\u3000/g, ' ').replace(/[\u2010\u2011\u2212]/g, '-')
+    .replace(/[a-z]/g, (c) => c.toUpperCase());
+}
+function partWidth(s) {
+  return String(s == null ? '' : s)
+    .replace(/[Ａ-Ｚａ-ｚ０-９－]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\u3000/g, ' ');
+}
+// 区切りがある品番同士は位置も比べる。省略されたコードには従来どおり候補を出す。
+function partLayout(v) {
+  const s = partFold(v).trim().replace(/[ \-]+/g, '-').replace(/([A-Z0-9])[-ー]+(?=[A-Z0-9])/g, '$1-');
+  return s.includes('-') ? s : '';
+}
+// GAS の sameLayout_ と同じ。バーコードなどで空白だけが省かれた表記は同じ品番とみなす（入れた字にも空白がある時は、位置をくらべる）
+function sameLayout(value, name) {
+  const typed = partLayout(value), sole = partLayout(name);
+  if (!typed || !sole || typed === sole) return true;
+  return !partFold(value).trim().includes(' ') && typed === partLayout(partFold(name).replace(/ /g, ''));
+}
+function partMatches(by, value) {
+  const list = by.get(hinbanKey(value)) || [];
+  return list.length !== 1 || sameLayout(value, list[0].hinban) ? list : [];
+}
+function productMap(rows) {
+  const by = new Map();
+  rows.forEach((r) => {
+    const p = { hinban: String(r[0]), name: String(r[1] || ''), customer: String(r[2] || '') };
+    const k = hinbanKey(p.hinban);
+    if (!k) return;
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push(p);
+  });
+  return by;
+}
+// ok＝1つに決まった / many＝書き方の似た品番が2つ以上（勝手に選ばない） / none＝無い
+function findProduct(by, v) {
+  const t = String(v || '').trim();
+  const hits = partMatches(by, t);
+  const p = hits.find((x) => x.hinban === t) || (hits.length === 1 ? hits[0] : null);
+  return p ? { state: 'ok', p } : { state: hits.length ? 'many' : 'none', list: hits };
+}
+// 現品票の QR は「品番}品名}}}入数}}色調」（区切りは } か |）。最初の区切りまでが品番。バーコードは品番だけ
+function scannedHinban(raw) {
+  return partWidth(raw).split(/[|}｜｝]/)[0].replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+}
+// スキャンはハイフンなどが既に省略されている可能性がある。完全一致が含まれても複数なら選ぶ。
+function partStatus(f) {
+  const t = f.hinban.trim();
+  if (!t || !S.productState) return { state: 'off' };
+  if (S.productState === 'loading' || S.productRead?.waiting) return { state: 'loading' };
+  if (S.productState === 'failed') return { state: f.manualPart === t ? 'manual' : 'failed' };
+  const list = partMatches(S.products, t);
+  // 再読み込みも失敗して前の一覧だけがある場合、別表記への置換は本人の選択を待つ。
+  const keepOriginal = f.editId && f.hinban === f.originalPart && !f.scanned && !f.recheck;
+  if (S.productRead?.fallback && !keepOriginal && list.length === 1 && list[0].hinban !== t) {
+    return { state: 'many', list, exact: false, fallback: true };
+  }
+  if (list.length > 1 || f.recheck) {
+    const exact = list.some((x) => x.hinban === t);
+    if (f.newPart === t && !exact && list.length !== 1) return { state: list.length ? 'new' : 'none' };
+    if (!exact || f.scanned || f.recheck) return { state: 'many', list, exact };
+  }
+  return findProduct(S.products, t);
+}
+function changePart(f, value, scanned) {
+  f.hinban = value; f.scanned = !!scanned; f.recheck = false;
+  f.newPart = ''; f.manualPart = '';
+}
+function settleHinban(f) {
+  const r = partStatus(f);
+  if (r.state === 'ok' && (!f.editId || f.hinban !== f.originalPart)) f.hinban = r.p.hinban;
+  return r;
+}
+function partDecision(f) {
+  const r = settleHinban(f);
+  if (r.state === 'loading') return { error: '製品マスタを読み込んでいます…' };
+  if (r.state === 'many') return { error: '品番の候補を選ぶか、新規として確認してください' };
+  if (r.state === 'failed') return { error: 'マスタを読めません。品番を確認して手入力で続けてください' };
+  if (r.state === 'ok' && f.hinban.trim() !== r.p.hinban) return { choice: '' }; // 変更しない旧記録
+  const d = { choice: ({ ok: 'catalog', none: 'unknown', manual: 'manual', new: 'new' })[r.state] || '' };
+  if (d.choice === 'catalog' || d.choice === 'new') {
+    const list = S.products.get(hinbanKey(f.hinban));
+    if (list && list.length > 1) d.options = list.map((p) => p.hinban);
+  }
+  return d;
+}
+// 入れる画面を開いた時に1回だけ、後ろで読む（待たせない）。読めなくても品番は手で入れられる
+async function ensureProducts(resume) {
+  const cfg = S.cfg;
+  if (!cfg || cfg.productMaster !== true || S.productState === 'loading' || S.productState === 'ok') return;
+  const request = { waiting: true, late: null, fallback: false };
+  S.productRead = request;
+  S.productState = 'loading';
+  let by = null, timedOut = false;
+  let timer, read;
+  try {
+    // 手入力の保存を断られた時だけ、未着の同じ応答をもう1区間だけ待てる。
+    read = resume || api('listProducts');
+    const response = typeof setTimeout !== 'function' ? await read : await Promise.race([
+      read, new Promise((_, reject) => { timer = setTimeout(() => { timedOut = true; reject(new Error('timeout')); }, 15000); })
+    ]);
+    by = productMap(response.data);
+  } catch (e) { by = null; }
+  finally { if (timer !== undefined) clearTimeout(timer); }
+  if (S.cfg !== cfg || S.productRead !== request) return;
+  request.waiting = false;
+  const show = () => {
+    S.products = by;
+    S.productState = by ? 'ok' : 'failed';
+    S.productRead.fallback = S.productRead !== request;
+    if (S.hinbanRefresh) S.hinbanRefresh();
+  };
+  if (by) { show(); return; }
+  // 古い一覧が先に届いた場合も、新しい読み込みが終わるまでは画面で使わない。
+  if (S.productState !== 'ok') show();
+  else if (S.hinbanRefresh) S.hinbanRefresh();
+  // 時間切れの後に届いた返事も、まだ読めていなければ使う（12/23）。捨てると、毎回15秒を超える時に
+  // 「手入力で続ける」→ GAS はマスタを読めるので断る → 読み直し → 時間切れ、をくり返して保存できない
+  if (!timedOut) return;
+  if (!resume) request.late = read;
+  read.then((r) => {
+    request.late = null;
+    if (S.cfg !== cfg || S.productState === 'ok') return;
+    by = productMap(r.data);
+    show();
+  }).catch(() => { request.late = null; });
+}
+
+// ---------------- 品番: カメラの読み取り（12/22 安田） ----------------
+// 読み取りの部品は、カメラのボタンを押した時だけ読む。版を決め、指紋（integrity）が合う時だけ動く。CSP でもこの2つだけを許す
+const SCAN_LIBS = [
+  ['https://cdn.jsdelivr.net/npm/@zxing/library@0.20.0/umd/index.min.js', 'sha256-pWCocBH/dCRB1XcMxasPZM+/t7IolmxUM3g+O6lt1BA='],
+  ['https://cdn.jsdelivr.net/npm/jsqr@1.3.1/dist/jsQR.js', 'sha256-WZjYWhu0ZfavKsNtUWMFYSibq3Tz8vDMaZ9NwTMsA0U=']
+];
+const scanLibs = new Map();
+function loadLib(url, integrity) {
+  if (!scanLibs.has(url)) scanLibs.set(url, new Promise((ok, ng) => {
+    const s = el('script', { src: url, integrity, crossorigin: 'anonymous', referrerpolicy: 'no-referrer' });
+    s.addEventListener('load', () => ok());
+    s.addEventListener('error', () => { s.remove(); scanLibs.delete(url); ng(new Error('lib')); });
+    document.head.appendChild(s);
+  }));
+  return scanLibs.get(url);
+}
+async function loadScanLibs() {
+  const r = await Promise.allSettled(SCAN_LIBS.map((x) => loadLib(x[0], x[1])));
+  if (!r.some((x) => x.status === 'fulfilled')) throw new Error('lib');   // 片方だけ読めた時は、読めた方で続ける
+}
+let zxReader = null;
+// バーコード（CODE128・CODE39）は ZXing、QR は jsQR（作業報告書と同じ組み合わせ）
+function readCode(canvas, ctx) {
+  const w = canvas.width, h = canvas.height;
+  const px = ctx.getImageData(0, 0, w, h).data;
+  if (window.ZXing) {
+    const Z = window.ZXing;
+    if (!zxReader) {
+      zxReader = new Z.MultiFormatReader();
+      zxReader.setHints(new Map([[Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.CODE_128, Z.BarcodeFormat.CODE_39]], [Z.DecodeHintType.TRY_HARDER, true]]));
+    }
+    // 白黒はここで作って渡す。ZXing の HTMLCanvasElementLuminanceSource は1枚ごとに白黒を逆にする作りで、
+    // TRY_HARDER と一緒に使うと、ずっと逆のままになってバーコードを読めない（12/22 に見本で見つけた）
+    const gray = new Uint8ClampedArray(w * h);
+    for (let i = 0; i < gray.length; i++) gray[i] = (px[i * 4] * 306 + px[i * 4 + 1] * 601 + px[i * 4 + 2] * 117) >> 10;
+    try {
+      const t = zxReader.decodeWithState(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(gray, w, h)))).getText();
+      if (t) return t;
+    } catch (e) { /* この1枚にはバーコードが無い */ }
+  }
+  if (window.jsQR) {
+    const q = window.jsQR(px, w, h);
+    if (q && q.data) return q.data;
+  }
+  return '';
+}
+let scanning = null;
+function stopScan() {
+  const s = scanning;
+  if (!s) return;
+  scanning = null;
+  s.dead = true;
+  clearTimeout(s.timer);
+  if (s.stream) s.stream.getTracks().forEach((t) => t.stop());   // カメラを放す
+  s.box.remove();
+}
+async function startScan(onText) {
+  stopScan();
+  const video = el('video', { playsinline: true, autoplay: true });
+  video.muted = true;
+  const msg = el('p', { role: 'status' }, bi('カメラを準備しています…'));
+  const close = el('button', { type: 'button', class: 'btn', on: { click: stopScan } }, bi('やめる'));
+  const box = el('div', { class: 'overlay scan', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'カメラで品番を読み取る' },
+    [msg, el('div', { class: 'cam' }, [video, el('div', { class: 'frame' })]), close]);
+  const s = scanning = { box, dead: false, stream: null, timer: 0, last: '' };
+  document.body.appendChild(box);
+  close.focus();
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('nocam');
+    const cam = navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 960 }, height: { ideal: 540 } } })
+      .then((st) => { if (s.dead) st.getTracks().forEach((t) => t.stop()); else s.stream = st; });   // 待つ間に「やめる」を押した時も放す
+    await Promise.all([cam, loadScanLibs()]);
+    if (s.dead) return;
+    video.srcObject = s.stream;
+    await video.play();
+  } catch (e) {
+    if (s.dead) return;
+    stopScan();
+    const ja = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'カメラを使えません。ブラウザの設定でカメラを許可するか、品番を手で入れてください'
+      : e && e.message === 'lib' ? '読み取りの準備ができませんでした。電波を確かめるか、品番を手で入れてください'
+        : 'カメラが見つかりません。品番を手で入れてください';
+    toast(ja + ' / ' + vi(ja), true);
+    return;
+  }
+  if (s.dead) return;
+  msg.replaceChildren(...bi('品番のバーコードか QR を、枠の中に入れてください').filter(Boolean).map((x) => (typeof x === 'string' ? document.createTextNode(x) : x)));
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const tick = () => {
+    if (s.dead) return;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (video.readyState >= 2 && vw && vh) {
+      // 枠の中だけを読む（.cam .frame と同じ割合。隣のコードを読まない・速い）
+      const w = Math.round(vw * 0.85), h = Math.round(vh * 0.45);
+      canvas.width = w; canvas.height = h;
+      ctx.drawImage(video, Math.round((vw - w) / 2), Math.round((vh - h) / 2), w, h, 0, 0, w, h);
+      const t = scannedHinban(readCode(canvas, ctx));
+      // 製品マスタにある品番はすぐに、無い字は同じ字が2回続いた時だけ受け取る（読み違いを入れない）
+      if (t && (t === s.last || (S.productState === 'ok' && !S.productRead?.waiting && findProduct(S.products, t).state === 'ok'))) { stopScan(); onText(t); return; }
+      if (t) s.last = t;
+    }
+    s.timer = setTimeout(tick, 150);
+  };
+  tick();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopScan(); });
+window.addEventListener('pagehide', stopScan);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') stopScan(); });
+
 // ---------------- 入口 ----------------
 const TABS = {
   staff: [['mine', '自分の打ち上げ'], ['book', '過去の打ち上げ']],
@@ -463,6 +753,12 @@ function renderNav() {
 function go(tab) {
   const tabs = tabsFor(S.me.role).map((t) => t[0]);
   if (tabs.indexOf(tab) < 0) tab = tabs[0];
+  // 編集中に同じ「入れる」を押したときは、品番の履歴からでも元の編集に戻す。
+  if (tab === 'enter' && S.tab === 'enter' && S.form && S.form.editId) {
+    if (!S.form.sending) viewEnter(null, true);
+    return;
+  }
+  S.listSeq++;   // タブ変更後に以前の履歴で画面を上書きしない
   S.tab = tab;
   renderNav();
   ({ enter: viewEnter, mine: viewMine, book: viewBook, check: viewCheck })[tab]();
@@ -520,33 +816,45 @@ async function boot() {
 
 // ---------------- 入れる（リーダー・管理者） ----------------
 function emptyForm() {
-  return { requestId: newRequestId(), raiserId: '', machine: '', hinban: '', symptom: '', note: '', doneAction: '', doneNote: '',
+  return { requestId: newRequestId(), raiserId: '', machine: '', hinban: '', symptom: '', note: '', doneActions: [], doneNote: '',
            leaderJudge: '', leaderReason: '', photos: [], editId: '', baseRev: 0 };
 }
 async function ensureRoster() {
   if (!S.roster) S.roster = (await api('listRoster')).data;
   return S.roster;
 }
+// current が配列の時は複数選べる（onPick には押した物がそのまま渡る）
 function chips(list, current, onPick, labelOf) {
+  const many = Array.isArray(current);
+  const on = (v) => (many ? current.includes(v) : current === v);
   return el('div', { class: 'chips' }, list.map((v) => el('button', {
-    type: 'button', class: 'chip' + (current === v ? ' on' : ''), 'aria-pressed': current === v ? 'true' : 'false',
-    on: { click: () => onPick(current === v ? '' : v) }
+    type: 'button', class: 'chip' + (on(v) ? ' on' : ''), 'aria-pressed': on(v) ? 'true' : 'false',
+    on: { click: () => onPick(!many && on(v) ? '' : v) }
   }, [labelOf ? labelOf(v) : v, viSpan(v)])));
 }
-async function viewEnter(editEntry) {
+// したこと: 押すたびに付け外し。「していない」は、ほかと一緒に選べない。GAS が前の版（multi が偽）の間は1つだけ
+function toggleAction(list, v, multi) {
+  if (list.includes(v)) return list.filter((x) => x !== v);
+  if (!multi || v === NOT_DONE) return [v];
+  return list.filter((x) => x !== NOT_DONE).concat(v);
+}
+function splitActions(s) { return s ? String(s).split(',') : []; }   // GAS は「,」でつないで残す（名前の中には入らない字）
+async function viewEnter(editEntry, keepEdit = false) {
   if (editEntry) {
     S.form = Object.assign(emptyForm(), {
-      editId: editEntry.id, baseRev: editEntry.rev, raiserId: editEntry.raiserId, machine: editEntry.machine,
-      hinban: editEntry.hinban, symptom: editEntry.symptom, note: editEntry.note, doneAction: editEntry.doneAction, doneNote: editEntry.doneNote || '',
+      editId: editEntry.id, originalPart: editEntry.hinban, baseRev: editEntry.rev, raiserId: editEntry.raiserId, machine: editEntry.machine,
+      hinban: editEntry.hinban, symptom: editEntry.symptom, note: editEntry.note, doneActions: splitActions(editEntry.doneAction), doneNote: editEntry.doneNote || '',
       leaderJudge: editEntry.leaderJudge, leaderReason: editEntry.leaderReason
     });
-  } else if (!S.form || S.form.editId) {
+  } else if (!S.form || (S.form.editId && !keepEdit)) {
     S.form = emptyForm();
   }
+  const seq = ++S.listSeq;
   setMain(loading());
+  ensureProducts();   // 待たない（後ろで読む）
   let roster;
-  try { roster = await ensureRoster(); } catch (e) { showError(e); return; }
-  renderEnter(roster);
+  try { roster = await ensureRoster(); } catch (e) { if (seq === S.listSeq) showError(e); return; }
+  if (seq === S.listSeq && S.tab === 'enter' && S.form) renderEnter(roster);
 }
 function renderEnter(roster) {
   const f = S.form;
@@ -566,10 +874,66 @@ function renderEnter(roster) {
   sel.addEventListener('change', () => { f.raiserId = sel.value; });
 
   // 品番
-  const dl = el('datalist', { id: 'hinbanList' }, (cfg.hinbans || []).map((h) => el('option', { value: h })));
+  if (!f.sending) settleHinban(f);   // 履歴の表示中や別の欄の操作中にマスタが届いた場合
+  const dl = el('datalist', { id: 'hinbanList' });
+  const fillList = () => {   // 候補: 製品マスタ（製品名つき）＋これまでに入った品番
+    const ps = S.productState === 'ok' && !S.productRead?.waiting ? Array.from(S.products.values()).flat() : [];
+    const known = new Set(ps.map((p) => p.hinban));
+    dl.replaceChildren(...ps.map((p) => el('option', { value: p.hinban, text: p.name })),
+      ...(cfg.hinbans || []).filter((h) => !known.has(h)).map((h) => el('option', { value: h })));
+  };
   const hin = el('input', { type: 'text', id: 'hinban', list: 'hinbanList', maxlength: '40', autocomplete: 'off', value: f.hinban, placeholder: '例 KK-014' });
-  hin.addEventListener('input', () => { f.hinban = hin.value; });
-  const bookLink = el('button', { type: 'button', class: 'back', on: { click: () => { if (f.hinban.trim()) viewBookItem(f.hinban.trim(), 'enter'); } } }, ['この品番の過去の打ち上げを見る ›', viSpan('この品番の過去の打ち上げを見る ›', 'in')]);
+  const info = el('div', { class: 'pinfo', id: 'hinbanInfo', role: 'status', tabindex: '-1' });
+  const showInfo = (typing) => {   // 打っている途中は「無い」を出さない（打ち終わってから出す）
+    const say = (cls, kids) => { info.className = 'pinfo ' + cls; info.replaceChildren(...[].concat(kids).filter(Boolean)); };
+    const r = partStatus(f);
+    const button = (label, pick) => el('button', { type: 'button', class: 'chip', on: { click: () => {
+      if (f.sending || f !== S.form) return;
+      pick(); hin.value = f.hinban; showInfo();
+    } } }, label);
+    const choices = (items) => el('div', { class: 'choices' }, items);
+    if (r.state === 'off') return say('', []);
+    if (r.state === 'loading') return say('wait', bi('製品マスタを読み込んでいます…'));
+    if (r.state === 'manual') return say('warn', bi('手入力の品番で続けます'));
+    if (r.state === 'failed') return say('warn', bi('マスタを読めません。品番を確認して手入力で続けてください').concat(choices([
+      button(bi('品番を確認したので手入力で続ける'), () => { f.manualPart = f.hinban.trim(); }),
+      button(bi('製品マスタをもう一度読む'), () => { f.manualPart = ''; ensureProducts(); })
+    ])));
+    if (r.state === 'new') return say('warn', bi('この品番を新規として登録します'));
+    if (r.state === 'ok') return say('ok', '✓ ' + ([r.p.name, r.p.customer].filter(Boolean).join('　／　') || r.p.hinban));
+    if (typing) return say('', []);
+    if (r.state === 'many') {
+      const buttons = r.list.map((p) => button([p.hinban, p.name, p.customer].filter(Boolean).join('　'), () => changePart(f, p.hinban)));
+      if (!r.exact && r.list.length !== 1) buttons.push(button(bi('この品番を新規として登録する'), () => { f.newPart = f.hinban.trim(); }));
+      const prompt = r.fallback ? '再読み込みができませんでした。前の一覧の候補を確認してください'
+        : f.recheck ? '保存していません。候補が変わったので品番を選び直してください' : r.exact ? '書き方の似た品番が2つ以上あります。合う方を入れてください' : '品番の候補を選ぶか、新規として確認してください';
+      return say('warn', bi(prompt).concat(choices(buttons)));
+    }
+    return say('warn', bi('製品マスタに無い品番です。合っているか確かめてください（このままでも入れられます）'));
+  };
+  hin.addEventListener('input', () => { changePart(f, hin.value); showInfo(true); });
+  hin.addEventListener('change', () => { settleHinban(f); hin.value = f.hinban; showInfo(); });
+  const scanBtn = el('button', { type: 'button', class: 'btn', on: { click: () => {
+    if (f.sending) return;
+    startScan((t) => {
+      if (S.form !== f || f.sending) return;
+      if (Array.from(t).length > 40) { const ja = '品番として読めませんでした。品番を手で入れてください'; toast(ja + ' / ' + vi(ja), true); return; }
+      changePart(f, t, true);
+      const result = settleHinban(f);
+      if (result.state !== 'many') toast('読み取りました / ' + vi('読み取りました') + ': ' + f.hinban);
+      rerender();
+    });
+  } } }, bi('カメラで読み取る'));
+  fillList();
+  S.hinbanRefresh = () => {   // 打っている途中・直す時・送っている間は、入っている字を変えない
+    if (!hin.isConnected || S.form !== f) return;
+    const typing = document.activeElement === hin;
+    if (!typing && !f.sending) { settleHinban(f); hin.value = f.hinban; }
+    fillList();
+    showInfo(typing);
+  };
+  showInfo();
+  const bookLink = el('button', { type: 'button', class: 'back', on: { click: () => { if (!f.sending && f.hinban.trim() && readyPart(f)) viewBookItem(f.hinban.trim(), 'enter'); } } }, ['この品番の過去の打ち上げを見る ›', viSpan('この品番の過去の打ち上げを見る ›', 'in')]);
 
   // 写真
   const photos = el('div', { class: 'photos' });
@@ -602,7 +966,7 @@ function renderEnter(roster) {
   const note = el('input', { type: 'text', id: 'note', maxlength: '200', value: f.note,
     placeholder: noteNeed ? '例 白い筋が出ている（不良の中身）' : '例 ゲートの反対側に少し出ている', 'aria-required': noteNeed ? 'true' : null });
   note.addEventListener('input', () => { f.note = note.value; });
-  const doneNeed = f.doneAction === OTHER;   // したことが「その他」なら、中身を書く欄を出す
+  const doneNeed = f.doneActions.includes(OTHER);   // したことに「その他」があれば、中身を書く欄を出す
   const doneNote = doneNeed ? el('input', { type: 'text', id: 'doneNote', maxlength: '200', value: f.doneNote,
     placeholder: '例 検査の人に知らせた', 'aria-required': 'true' }) : null;
   if (doneNote) doneNote.addEventListener('input', () => { f.doneNote = doneNote.value; });
@@ -636,7 +1000,7 @@ function renderEnter(roster) {
         hint('「これは不良品？」と上げてきた人を選ぶ（評価に使うので必ず）')]),
       el('div', { class: 'field' }, [lab('div', null, '成形機', '必ず'),
         chips(cfg.machines, f.machine, (v) => { f.machine = v; rerender(); }, (v) => v + '号機')]),
-      el('div', { class: 'field' }, [lab('label', { for: 'hinban' }, '品番', '必ず'), hin, dl, bookLink]),
+      el('div', { class: 'field' }, [lab('label', { for: 'hinban' }, '品番', '必ず'), el('div', { class: 'hinrow' }, [hin, scanBtn]), info, dl, bookLink]),
       editing ? el('div', { class: 'field' }, [lab('div', null, '写真'), el('div', { class: 'hint', text: '写真は直せません。撮り直す時は、取り消してから入れ直してください' })])
         : el('div', { class: 'field' }, [lab('div', null, '写真', '撮ってください'), photos, hint('できるだけ撮ってください。過去の打ち上げで見比べるのに使います')]),
       el('div', { class: 'field' }, [lab('div', null, '気になった所', '必ず'),
@@ -644,7 +1008,10 @@ function renderEnter(roster) {
       el('div', { class: 'field' }, [noteNeed ? lab('label', { for: 'note' }, '一言', '必ず') : lab('label', { for: 'note' }, '一言', '書かなくてよい', 'opt'), note,
         noteNeed ? hint('「その他」の時は、不良の中身を書いてください') : null]),
       el('div', { class: 'field' }, [lab('div', null, 'したこと', 'あれば', 'opt'),
-        chips(cfg.actions, f.doneAction, (v) => { f.doneAction = v; rerender(); }),
+        // 設定から消えた物が前の記録にある時も並べる（外せるように）
+        chips(cfg.actions.concat(f.doneActions.filter((a) => !cfg.actions.includes(a))), f.doneActions,
+          (v) => { f.doneActions = toggleAction(f.doneActions, v, cfg.doneMulti === true); rerender(); }),
+        cfg.doneMulti === true ? hint('いくつでも選べます') : null,
         doneNeed ? el('div', { class: 'sub' }, [lab('label', { for: 'doneNote' }, 'したことの中身', '必ず'), doneNote,
           hint('「その他」の時は、したことを書いてください')]) : null])
     ]),
@@ -666,10 +1033,22 @@ function missingFields(f, editing) {
   if (!f.hinban.trim()) miss.push('品番');
   if (!f.symptom) miss.push('気になった所');
   if (f.symptom === OTHER && !f.note.trim()) miss.push('一言（その他の中身）');
-  if (f.doneAction === OTHER && !f.doneNote.trim()) miss.push('したことの中身');
+  if (f.doneActions.includes(OTHER) && !f.doneNote.trim()) miss.push('したことの中身');
   if (!f.leaderJudge) miss.push('リーダーの判断');
   if (!f.leaderReason.trim()) miss.push('判断の理由');
   return miss;
+}
+function readyPart(f) {
+  const d = partDecision(f);
+  if ($('hinban')) $('hinban').value = f.hinban;
+  if (!d.error) return d;
+  // 理由と次の操作を品番欄にまとめる。選択後も残る警告で送信ボタンを覆わない。
+  const info = $('hinbanInfo');
+  if (info) info.focus({ preventScroll: true });
+  if (S.hinbanRefresh) S.hinbanRefresh();
+  if (info) info.scrollIntoView({ block: 'center' });
+  else toast(d.error + ' / ' + vi(d.error), true);
+  return null;
 }
 async function submitEntry(btn) {
   const f = S.form;
@@ -680,6 +1059,8 @@ async function submitEntry(btn) {
     toast('まだ入っていません: ' + miss.join('・') + ' / ' + vi('まだ入っていません') + ': ' + miss.map((m) => vi(m) || m).join(', '), true);
     return;
   }
+  const decision = readyPart(f);
+  if (!decision) return;
   if (!editing && !f.photos.length && !f.noPhotoOk) { f.askNoPhoto = true; S.keepScroll = true; renderEnter(S.roster); return; }
   if (f.sending) return;
   f.sending = true;   // 送り終わるまで、写真を足す・外す・もう一度押すをさせない（送る写真を、押した時の物に決める）
@@ -688,8 +1069,13 @@ async function submitEntry(btn) {
   btn.textContent = '送っています… ' + vi('送っています…');
   try {
     const common = { raiserId: f.raiserId, machine: f.machine, hinban: f.hinban.trim(), symptom: f.symptom, note: f.note.trim(),
-                     doneAction: f.doneAction, doneNote: f.doneAction === OTHER ? f.doneNote.trim() : '',
+                     doneAction: f.doneActions.join(','), doneNote: f.doneActions.includes(OTHER) ? f.doneNote.trim() : '',
                      leaderJudge: f.leaderJudge, leaderReason: f.leaderReason.trim() };
+    if (S.cfg.formVersion === 2) {
+      common.formVersion = 2;
+      common.partChoice = decision.choice;
+      if (decision.options) common.partOptions = decision.options;
+    }
     let r;
     if (editing) {
       r = await api('updateEntry', Object.assign({ id: f.editId, baseRev: f.baseRev }, common));
@@ -706,6 +1092,17 @@ async function submitEntry(btn) {
     f.sending = false;
     btn.disabled = false;
     btn.textContent = label;
+    if (S.form === f && e.code === 'bad_request' && /^(品番の候補が変わった|同じ読み方の品番)/.test(e.userMessage || '') && S.cfg && S.cfg.productMaster) {
+      f.manualPart = ''; f.newPart = ''; f.recheck = true;
+      // 手入力の送信中に届いた一覧は選び直しに使う。通常の候補変更なら必ず取り直す。
+      const manual = decision.choice === 'manual';
+      if (!manual || S.productState !== 'ok') {
+        const late = manual && S.productRead?.late;
+        S.productState = ''; S.products = null;
+        ensureProducts(late);
+      }
+      if (S.tab === 'enter' && $('hinbanInfo')) { readyPart(f); return; }
+    }
     showError(e);   // 送り直しても、同じ番号（requestId）なので2件にならない
   }
 }
@@ -731,6 +1128,10 @@ function entryItem(x, back) {
   const kids = [
     el('div', { class: 't' }, [x.machine + '号機・' + x.hinban + '・' + x.symptom, viSpan(x.symptom, 'in')]),
     el('div', { class: 's', text: [fmtTime(x.createdAt), x.raiserName && S.me.role !== 'staff' ? '打ち上げ ' + x.raiserName : '', S.me.role !== 'staff' && x.enteredByName ? '入れた ' + x.enteredByName : ''].filter(Boolean).join('　') }),
+    x.doneAction ? el('span', { class: 'actions' }, [
+      el('strong', {}, bi('したこと')),
+      ...splitActions(x.doneAction).map((action) => el('span', { class: 'row' }, [action, viSpan(action, 'in')]))
+    ]) : null,
     el('div', {}, [statusTag(x.status),
       shownJudge(x),
       x.status === 'done' && S.me.role !== 'staff' ? checkTag(x.leaderCheck) : null,
@@ -825,6 +1226,7 @@ async function viewDetail(id, back) {
     ['打ち上げた人', x.raiserName], ['入れた人', x.enteredByName], ['したこと', x.doneAction], ['したことの中身', x.doneNote]
   ].filter((p) => p[1]);
   const pair = (ja, val, valJa) => val ? [el('dt', {}, bi(ja)), el('dd', {}, [val, valJa ? viSpan(valJa) : null])] : [];
+  const pairActions = (s) => [el('dt', {}, bi('したこと')), el('dd', {}, splitActions(s).map((a) => el('div', {}, bi(a))))];   // 複数ある時は1つずつ行を分ける
   const lead = el('div', { class: 'card' }, [
     el('div', { class: 'lab' }, bi('リーダーの判断')),
     el('p', {}, [judgeTag(x.leaderJudge)]),
@@ -847,7 +1249,7 @@ async function viewDetail(id, back) {
     ]), hint('管理者が確かめる前だけ、直す・取り消すができます')]));
   }
   setMain(backBtn, el('h2', { text: x.machine + '号機・' + x.hinban }),
-    el('div', { class: 'card' }, [photoBoxes(x, true), el('hr', { class: 'sep' }), el('dl', { class: 'kv' }, kv.flatMap((p) => pair(p[0], p[1], p[0] === '気になった所' || p[0] === 'したこと' ? p[1] : '')))]),
+    el('div', { class: 'card' }, [photoBoxes(x, true), el('hr', { class: 'sep' }), el('dl', { class: 'kv' }, kv.flatMap((p) => (p[0] === 'したこと' ? pairActions(p[1]) : pair(p[0], p[1], p[0] === '気になった所' ? p[1] : ''))))]),
     lead, result, ...actions,
     x.view === 'full' && x.status !== 'void' ? reviewForm(x, back) : null,
     x.view === 'full' && x.status === 'void' && (x.attachments || []).length ? attachmentList(x) : null);
@@ -1001,18 +1403,21 @@ function reviewForm(x, back) {
 // 件数の札: 「○ 使ってよい 2件」（12/1 田中「この○1とかって何？」→ 何の数かを字で出す）
 function countTag(j, n) { return n ? tag(j, JUDGE_MARK[j] + ' ' + JUDGE[j] + ' ' + n + '件', JUDGE[j]) : null; }
 async function viewBook() {
+  const seq = ++S.listSeq;
   setMain(loading());
   let list;
-  try { list = (await api('listBook')).data; } catch (e) { showError(e); return; }
+  try { list = (await api('listBook')).data; } catch (e) { if (seq === S.listSeq) showError(e); return; }
+  if (seq !== S.listSeq || !S.me) return;
   const q = el('input', { type: 'text', placeholder: '品番で探す / Tìm theo mã sản phẩm', 'aria-label': '品番で探す', autocomplete: 'off' });
   const box = el('div');
   const machineRow = el('div', { class: 'counts' });
   const draw = () => {
     const s = q.value.trim().toUpperCase();
+    const normalized = hinbanKey(q.value);
     const m = S.bookMachine || '';
     // 号機で絞る時は、その号機の件数と日付で出す（号機ごとの数はサーバーが m で返す）
     const rows = list.map((x) => (m ? (x.m && Object.prototype.hasOwnProperty.call(x.m, m) ? Object.assign({ hinban: x.hinban }, x.m[m]) : null) : x))
-      .filter((x) => x && (!s || x.hinban.toUpperCase().includes(s)));
+      .filter((x) => x && (!s || x.hinban.toUpperCase().includes(s) || (normalized && hinbanKey(x.hinban).includes(normalized))));
     machineRow.replaceChildren(...[['', '全部']].concat((S.cfg.machines || []).map((v) => [v, v + '号機'])).map(([v, label]) =>
       el('button', { type: 'button', class: 'chip' + (m === v ? ' on' : ''), 'aria-pressed': m === v ? 'true' : 'false',
         on: { click: () => { S.bookMachine = v; draw(); } } }, [label, v ? null : viSpan('全部')])));
@@ -1032,12 +1437,28 @@ async function viewBook() {
 async function viewBookItem(hinban, back) {
   // 一覧で号機を絞って来た時は、その号機の物だけを GAS から受け取る（入れる画面から来た時は全部）
   const m = back === 'book' ? (S.bookMachine || '') : '';
+  const form = back === 'enter' ? S.form : null;
+  const seq = ++S.listSeq;
+  const resume = () => {
+    if (seq !== S.listSeq || !S.me) return;
+    // 同じ編集を描き直す。viewEnter() を新規入力として呼び直さない。
+    if (form && S.form === form && S.tab === 'enter') {
+      S.listSeq++;
+      renderEnter(S.roster);
+    } else go(back || 'book');
+  };
   setMain(loading());
   let r;
-  try { r = await api('getBookItems', m ? { hinban, machine: m } : { hinban }); } catch (e) { showError(e); return; }
-  const backBtn = el('button', { type: 'button', class: 'back', on: { click: () => (back === 'enter' ? viewEnter() : go(back || 'book')) } },
+  try { r = await api('getBookItems', m ? { hinban, machine: m } : { hinban }); }
+  catch (e) { if (seq === S.listSeq) { resume(); showError(e); } return; }
+  if (seq !== S.listSeq || !S.me) return;
+  const backBtn = el('button', { type: 'button', class: 'back', on: { click: resume } },
     [back === 'enter' ? '‹ 入れる画面へ' : '‹ 過去の打ち上げへ', viSpan(back === 'enter' ? '‹ 入れる画面へ' : '‹ 過去の打ち上げへ', 'in')]);
   const notes = [];
+  if (Array.isArray(r.related) && r.related.length) {
+    notes.push(hint('表記が似た別の履歴を見る'), el('div', { class: 'choices' }, r.related.map((h) =>
+      el('button', { type: 'button', class: 'chip', text: h, on: { click: () => viewBookItem(h, back) } }))));
+  }
   if (m) notes.push(el('button', { type: 'button', class: 'back', on: { click: () => { S.bookMachine = ''; viewBookItem(hinban, back); } } },
     [m + '号機だけ出しています。全部の号機を見る ›', viSpan('全部の号機を見る', 'in')]));
   if (r.truncated) notes.push(hint('多いので、新しい 300 件だけ出しています'));
@@ -1047,6 +1468,7 @@ function renderBookCards(hinban, rows, backBtn, extra) {
   const pair = (ja, val) => val ? [el('dt', {}, bi(ja)), el('dd', { text: val })] : [];
   setMain(backBtn, el('h2', {}, [hinban + ' の過去の打ち上げ', el('span', { class: 'vi', lang: 'vi', text: 'Báo cáo trước đây của ' + hinban })]), extra || null,
     rows.length ? el('div', {}, rows.map((x) => el('div', { class: 'card' }, [
+      x.hinban && x.hinban !== hinban ? el('div', { class: 'pinfo warn' }, [...bi('記録された品番'), '　', x.hinban]) : null,
       el('div', { class: 'row' }, [el('span', { class: 'mark ' + x.finalJudge, text: JUDGE_MARK[x.finalJudge] || '' }),
         el('div', {}, [el('div', { class: 't' }, [(JUDGE[x.finalJudge] || '') + '・' + x.symptom,
             el('span', { class: 'vi', lang: 'vi', text: [vi(JUDGE[x.finalJudge]), vi(x.symptom)].filter(Boolean).join(' · ') })]),
